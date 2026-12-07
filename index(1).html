@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FreshLoop · Future EXPO 2050</title>
+<meta name="claude:search" content="A walkable 3D virtual exhibition called FreshLoop, Future EXPO 2050, about a smart kitchen that reduces food waste. Visitors walk through six stops with friends, see their avatars live, click hotspots and vote in a poll. Looks like a bright gallery or museum walkthrough.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#0f1b16;--card:rgba(15,27,22,.88);--tx:#f3f8f4;--ac:#6fe3a1;--mu:#a9c3b4}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.box{position:fixed;background:var(--card);border:1px solid #2f5a43;border-radius:12px;padding:12px 14px;backdrop-filter:blur(6px)}
+#top{top:calc(10px + env(safe-area-inset-top,0px));left:10px;right:10px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#top b{color:var(--ac)}
+#tour{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-height:34vh;overflow:auto;font-size:14px;line-height:1.45}
+#tour h3{margin:0 0 4px;font-size:15px;color:var(--ac)}
+#tour p{margin:0;color:#dbeadf}
+#tour .m{color:var(--mu);font-size:12px;margin-top:6px}
+#nav{display:flex;gap:6px;flex-wrap:wrap}
+button{background:#1d3a2b;color:var(--tx);border:1px solid #3f7a58;border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
+button:hover{background:#2a5740}
+#poll{right:10px;top:76px;width:260px;display:none}
+#poll button{display:block;width:100%;margin:6px 0;text-align:left}
+#poll .r{font-size:13px;color:var(--mu)}
+#hs{left:50%;top:40%;transform:translate(-50%,-50%);max-width:min(420px,90vw);display:none;text-align:center}
+#start{inset:0;border-radius:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;z-index:5;padding:20px}
+#start input{padding:10px;border-radius:8px;border:1px solid #3f7a58;background:#102319;color:var(--tx);font:inherit;width:240px}
+#start h1{margin:0;font-size:clamp(26px,6vw,44px)}
+#pad{position:fixed;left:14px;bottom:calc(36vh + 8px);display:grid;grid-template-columns:repeat(3,44px);gap:4px;z-index:3}
+#pad button{height:44px;padding:0;font-size:18px;text-align:center;touch-action:none}
+#phone{position:fixed;right:14px;top:50%;transform:translateY(-50%);width:270px;max-height:82vh;background:#04141a;border:8px solid #11181d;border-radius:34px;box-shadow:0 0 0 2px #2ee5ff55,0 10px 40px #000a;display:none;z-index:4;overflow:hidden;font-size:13px}
+#ph{padding:26px 12px 12px;max-height:calc(82vh - 50px);overflow:auto}
+#phone .tabs{display:flex;gap:4px;margin-bottom:8px}#phone .tabs button{flex:1;padding:6px 0;border-radius:14px;background:#0b2630;border:1px solid #1f4a58}#phone .tabs .on{background:#2ee5ff;color:#032}
+#phone .row{margin:8px 0}#phone .rt{display:flex;justify-content:space-between;align-items:center}#phone .bar{height:8px;background:#16313a;border-radius:4px;margin:4px 0}#phone .bar i{display:block;height:100%;border-radius:4px}#phone .sm{color:#9fe9f5;font-size:12px;margin:4px 0}#phone .card{background:#0b2630;border-radius:12px;padding:10px;margin:8px 0}
+#phx{position:absolute;top:2px;right:8px;padding:0 8px;font-size:12px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="top" class="box"><div><b>FreshLoop</b> · Future EXPO 2050 · <span id="who">1 visitor</span> · <span id="net">connecting…</span></div><div id="nav"></div></div>
+<div id="tour" class="box"></div>
+<div id="poll" class="box"><b>Would you let FreshLoop manage your kitchen?</b>
+<button data-v="Yes">Yes</button><button data-v="Only some features">Only some features</button><button data-v="No">No</button>
+<div class="r" id="res"></div></div>
+<div id="hs" class="box"></div>
+<div id="phone"><button id="phx">Close</button><div id="ph"></div></div>
+<div id="pad"><span></span><button data-k="w">▲</button><span></span><button data-k="a">◀</button><button data-k="s">▼</button><button data-k="d">▶</button></div>
+<div id="start" class="box"><h1>Future EXPO 2050</h1><div style="color:var(--mu)">FreshLoop: the kitchen that fights food waste</div>
+<input id="nm" maxlength="14" placeholder="Your name"><button id="go">Enter the exhibition</button>
+<div style="color:var(--mu);font-size:13px">Walk: W A S D or arrows · Look: drag the mouse or finger · Click glowing orbs<br>Friends who open this same link appear as avatars.</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+(function(){
+var STOPS=[
+{n:"Stop 1 · Entrance: Today’s Reality",z:-8,t:"Welcome to Future EXPO 2050. Before we show you tomorrow, we need to look at today. In 2022, the world wasted 1.05 billion tonnes of food. Most of it, 60%, was thrown away by households like ours. That is over a billion meals a day, while 783 million people go hungry. We asked: what if the kitchen could fix this?",m:"1 min 15 s · Speaker A"},
+{n:"Stop 2 · The 2050 Kitchen",z:-22,t:"Welcome to a kitchen in 2050. This is FreshLoop. Sensors here and here track how fresh the food is. This screen shows the AI planner. This unit turns inedible leftovers into compost. Click the glowing orbs.",m:"1 min 30 s · Speaker B · clickable hotspots"},
+{n:"Stop 3 · How It Works",z:-36,t:"Four steps: Sense, Predict, Act, Share. The system sees what you have, estimates how long it will last, suggests what to cook, and if you will not use something, offers it to a neighbour.",m:"1 min · Speaker B"},
+{n:"Stop 4 · Benefits and Risks",z:-50,t:"The benefits are savings, less waste and stronger communities. But we must be honest about the risks. FreshLoop collects data about what you eat, so privacy matters. It could be expensive, so fairness matters. And its biggest technical limit is that sensors can misjudge freshness, so FreshLoop advises and the human decides.",m:"1 min 30 s · Speaker C"},
+{n:"Stop 5 · Poll corner",z:-64,t:"Now it is your turn. Would you let FreshLoop manage your kitchen? Vote in the poll and tell us why.",m:"1 min · Speaker A · poll"},
+{n:"Stop 6 · Exit: Responsible Future",z:-78,t:"A responsible future is not only about clever technology. It is about technology people can trust and afford. Thank you. We are happy to take your questions.",m:"30 s · Speaker C · questions"}];
+var HOT=[
+["Smart fridge","Freshness sensors (gas and humidity) track how fresh the food is.",-3,1.2,-24.5],
+["Camera + AI","Camera and AI recognise the food and estimate days left.",0,2.6,-24.5],
+["AI meal planner","A screen with tonight’s recipe suggestion.",3,1.6,-24.5],
+["Compost / bio-digester","Turns inedible leftovers into compost.",-5.5,0.9,-21],
+["Neighbourhood sharing hub","A pickup slot for surplus food.",5.5,1.2,-21]];
+var cv=document.getElementById('c'),R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));
+var S=new THREE.Scene();S.background=new THREE.Color(0xdff3e6);S.fog=new THREE.Fog(0xdff3e6,20,70);
+var cam=new THREE.PerspectiveCamera(70,1,.1,100);cam.rotation.order='YXZ';
+S.add(new THREE.HemisphereLight(0xffffff,0x88aa99,.8));
+var dl=new THREE.DirectionalLight(0xfff4e0,.35);dl.position.set(5,10,5);S.add(dl);
+function mat(c){return new THREE.MeshStandardMaterial({color:c,roughness:.6,metalness:.05})}
+function emat(c,i){return new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:i||1})}
+function ebox(w,h,d,c,x,y,z,i){var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),emat(c,i));m.position.set(x,y,z);S.add(m);return m}
+function cyl(r,h,c,x,y,z,r2){var m=new THREE.Mesh(new THREE.CylinderGeometry(r2||r,r,h,20),mat(c));m.position.set(x,y,z);S.add(m);return m}
+function sph(r,c,x,y,z){var m=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),mat(c));m.position.set(x,y,z);S.add(m);return m}
+function ctex(w,h,fn,rx,ry){var c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);var t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx||1,ry||1);t.anisotropy=4;return t}
+function box(w,h,d,c,x,y,z){var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);S.add(m);return m}
+var W=8,L=-90;
+var wood=ctex(512,512,function(g,w,h){for(var i=0;i<8;i++){var l=150+Math.random()*30|0;g.fillStyle='rgb('+(l+60)+','+(l+20)+','+(l-40)+')';g.fillRect(0,i*64,w,64);g.fillStyle='rgba(0,0,0,.3)';g.fillRect(0,i*64,w,2);for(var k=0;k<3;k++)g.fillRect(Math.random()*w,i*64,2,64)}},4,24);
+var fl=new THREE.Mesh(new THREE.PlaneGeometry(2*W,98),new THREE.MeshStandardMaterial({map:wood,roughness:.45}));fl.rotation.x=-Math.PI/2;fl.position.set(0,0,-41);S.add(fl);
+box(2*W,.2,-L+8,0xffffff,0,5.1,L/2+4);
+box(.3,5,-L+8,0xe9f7ee,-W,2.5,L/2+4);box(.3,5,-L+8,0xe9f7ee,W,2.5,L/2+4);
+box(2*W,5,.3,0xe9f7ee,0,2.5,4);box(2*W,5,.3,0xe9f7ee,0,2.5,L-4);
+function plant(x,z){cyl(.3,.5,0xb86b3e,x,.25,z);for(var k=0;k<5;k++)sph(.28+Math.random()*.1,k%2?0x3f9a5a:0x2e7d4a,x+(Math.random()-.5)*.4,.8+k*.18,z+(Math.random()-.5)*.4)}
+box(.06,1.2,98,0x1f4d36,-W+.18,.6,-41);box(.06,1.2,98,0x1f4d36,W-.18,.6,-41);
+ebox(.06,.06,98,0x6fe3a1,-W+.18,1.25,-41,.7);ebox(.06,.06,98,0x6fe3a1,W-.18,1.25,-41,.7);
+box(3.2,.03,90,0x1f4d36,0,.02,-41);ebox(.08,.035,90,0x6fe3a1,-1.6,.03,-41,.8);ebox(.08,.035,90,0x6fe3a1,1.6,.03,-41,.8);
+STOPS.forEach(function(s,i){var pl=new THREE.PointLight(0xfff1d6,.8,26);pl.position.set(0,4.3,s.z);S.add(pl);ebox(5,.05,.5,0xffffff,0,4.97,s.z,1.3);
+var r=new THREE.Mesh(new THREE.RingGeometry(1.2,1.45,40),emat(0x6fe3a1,.9));r.rotation.x=-Math.PI/2;r.position.set(0,.045,s.z+3);S.add(r);
+[-1,1].forEach(function(q){plant(q*6.9,s.z+5)});
+if(i){var z=s.z+7;[-1,1].forEach(function(q){cyl(.22,5,0xf4efe6,q*7.4,2.5,z)});box(16,.35,.5,0x1f4d36,0,4.7,z);ebox(14.6,.05,.1,0x6fe3a1,0,4.5,z,1);var sp=label('Stop '+(i+1));sp.scale.set(3.2,.8,1);sp.position.set(0,4.0,z+.3);S.add(sp)}});
+var gt=ctex(256,128,function(g,w,h){g.fillStyle='#1b6fb5';g.fillRect(0,0,w,h);g.fillStyle='#4aa860';for(var i=0;i<22;i++){g.beginPath();g.ellipse(Math.random()*w,20+Math.random()*(h-40),8+Math.random()*22,5+Math.random()*12,0,0,7);g.fill()}});
+var globe=new THREE.Mesh(new THREE.SphereGeometry(.9,32,24),new THREE.MeshStandardMaterial({map:gt,roughness:.5}));globe.position.set(0,1.9,-11);S.add(globe);cyl(.45,.9,0xf4efe6,0,.45,-11);
+var loop3=new THREE.Group();loop3.position.set(0,1.8,-32);S.add(loop3);cyl(.5,.7,0xf4efe6,0,.35,-32);
+loop3.add(new THREE.Mesh(new THREE.TorusGeometry(1,.06,12,60),emat(0x6fe3a1,.8)));
+[0xff8a5c,0xf2c14e,0x5cc8ff,0xb48cff].forEach(function(c,i){var s=new THREE.Mesh(new THREE.SphereGeometry(.2,16,12),emat(c,.6));s.position.set(Math.cos(i*Math.PI/2),Math.sin(i*Math.PI/2),0);loop3.add(s)});
+function txt(ctx,s,x,y,mw,lh){var w=s.split(' '),l='';for(var i=0;i<w.length;i++){var t=l+w[i]+' ';if(ctx.measureText(t).width>mw&&l){ctx.fillText(l,x,y);l=w[i]+' ';y+=lh}else l=t}ctx.fillText(l,x,y);return y+lh}
+function panel(wd,ht,x,y,z,ry,fn){var c=document.createElement('canvas');c.width=wd*100;c.height=ht*100;var g=c.getContext('2d');for(FS=1;FS>=.5;FS-=.05){var gr=g.createLinearGradient(0,0,c.width,c.height);gr.addColorStop(0,'#0d2a1e');gr.addColorStop(1,'#16402e');g.fillStyle=gr;g.fillRect(0,0,c.width,c.height);g.strokeStyle='#6fe3a1';g.lineWidth=4;g.strokeRect(10,10,c.width-20,c.height-20);g.fillStyle='#6fe3a1';g.fillRect(10,10,c.width-20,6);g._y=0;fn(g,c.width,c.height);if(g._y<=c.height-30)break}FS=1;
+var t=new THREE.CanvasTexture(c);t.anisotropy=4;var nx=Math.sin(ry),nz=Math.cos(ry);var f=new THREE.Mesh(new THREE.BoxGeometry(wd+.3,ht+.3,.12),mat(0xf4efe6));f.position.set(x,y,z);f.rotation.y=ry;S.add(f);
+var m=new THREE.Mesh(new THREE.PlaneGeometry(wd,ht),new THREE.MeshBasicMaterial({map:t}));m.position.set(x+nx*.07,y,z+nz*.07);m.rotation.y=ry;S.add(m);
+if(ry===0){[-1,1].forEach(function(q){box(.12,y-ht/2,.12,0xf4efe6,x+q*(wd/2+.1),(y-ht/2)/2,z)})}}
+var FS=1;
+function H(g,s,y,sz,col){sz*=FS;g.fillStyle=col||'#6fe3a1';g.font='bold '+sz+'px sans-serif';var r=txt(g,s,40,y,g.canvas.width-80,sz*1.2);g._y=r-sz*.9;return r}
+function P(g,s,y,sz,col){sz*=FS;g.fillStyle=col||'#f3f8f4';g.font=sz+'px sans-serif';var r=txt(g,s,40,y,g.canvas.width-80,sz*1.35);g._y=r-sz*1.05;return r}
+var LW=-W+.2,RW=W-.2;
+panel(6,4,LW,2.6,-8,Math.PI/2,function(g){var y=H(g,'Every day, homes throw away over a billion meals.',70,38);
+y=P(g,'In 2022 the world wasted 1.05 billion tonnes of food, about 19% of the food available to consumers.',y+10,26);
+y=P(g,'Households caused 631 million tonnes, 60% of the total.',y+10,26);
+y=P(g,'Each person wastes about 79 kg of food a year at home.',y+10,26);
+y=P(g,'At the same time, 783 million people are hungry.',y+10,26);P(g,'Source: UNEP Food Waste Index Report 2024.',y+20,20,'#a9c3b4')});
+panel(6,3.4,RW,2.6,-8,-Math.PI/2,function(g){H(g,'1.05 bn',130,90);P(g,'tonnes of food wasted in 2022',190,28);H(g,'60%',280,70);P(g,'from households',320,26)});
+panel(7,3,0,3.4,-25.7,0,function(g){H(g,'FreshLoop · The 2050 Kitchen',90,44);P(g,'Sensors, AI planner, compost unit and a neighbourhood sharing hub, all in one kitchen.',150,26)});
+// kitchen
+var chk=ctex(128,128,function(g){g.fillStyle='#e8f3ec';g.fillRect(0,0,128,128);g.fillStyle='#b9dcc6';g.fillRect(0,0,64,64);g.fillRect(64,64,64,64)},7,4.5);
+var kf=new THREE.Mesh(new THREE.PlaneGeometry(14,9),new THREE.MeshStandardMaterial({map:chk,roughness:.3}));kf.rotation.x=-Math.PI/2;kf.position.set(0,.03,-21.2);S.add(kf);
+var fm=new THREE.MeshStandardMaterial({color:0x1b232b,roughness:.25,metalness:.85});var fb=new THREE.Mesh(new THREE.BoxGeometry(2,2.4,1.2),fm);fb.position.set(-3,1.3,-24.8);S.add(fb);
+ebox(2.1,.06,1.3,0x2ee5ff,-3,.04,-24.8,1.6);ebox(.04,2.3,.04,0x2ee5ff,-3.97,1.3,-24.19,1.4);ebox(.04,2.3,.04,0x2ee5ff,-2.03,1.3,-24.19,1.4);ebox(1.9,.03,.03,0x2ee5ff,-3,.95,-24.19,1.2);ebox(.06,1.1,.05,0xffffff,-2.3,1.7,-24.17,1.5);
+cyl(.25,.15,0x111a20,-3,2.58,-24.8);var tr=new THREE.Mesh(new THREE.TorusGeometry(.26,.025,8,30),emat(0x2ee5ff,1.5));tr.rotation.x=Math.PI/2;tr.position.set(-3,2.66,-24.8);S.add(tr);
+var fc=document.createElement('canvas');fc.width=256;fc.height=384;var fg=fc.getContext('2d');fg.fillStyle='#04141a';fg.fillRect(0,0,256,384);fg.strokeStyle='#2ee5ff';fg.lineWidth=3;fg.strokeRect(4,4,248,376);fg.fillStyle='#2ee5ff';fg.font='bold 22px sans-serif';fg.fillText('FRESHLOOP OS',16,38);fg.font='17px sans-serif';fg.fillStyle='#9fe9f5';fg.fillText('Temp  4°C',16,76);fg.fillText('Humidity  62%',16,102);fg.fillText('Gas sensor  LOW',16,128);
+[['Spinach','2 days',.25,'#ff8a5c'],['Milk','5 days',.6,'#f2c14e'],['Tomatoes','6 days',.8,'#6fe3a1'],['Eggs','12 days',.95,'#6fe3a1']].forEach(function(r,i){var y=170+i*52;fg.fillStyle='#fff';fg.font='16px sans-serif';fg.textAlign='left';fg.fillText(r[0],16,y);fg.textAlign='right';fg.fillText(r[1],240,y);fg.textAlign='left';fg.fillStyle='#16313a';fg.fillRect(16,y+8,224,10);fg.fillStyle=r[3];fg.fillRect(16,y+8,224*r[2],10)});fg.fillStyle='#2ee5ff';fg.font='15px sans-serif';fg.fillText('AI confidence 91%',16,370);
+var fs=new THREE.Mesh(new THREE.PlaneGeometry(.9,1.35),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(fc)}));fs.position.set(-3.3,1.75,-24.185);S.add(fs);
+var hc=document.createElement('canvas');hc.width=400;hc.height=240;var hg=hc.getContext('2d');hg.fillStyle='rgba(46,229,255,.16)';hg.fillRect(0,0,400,240);hg.strokeStyle='#7ff3ff';hg.lineWidth=4;hg.strokeRect(4,4,392,232);hg.fillStyle='#bff8ff';hg.font='bold 26px sans-serif';hg.fillText('Fridge Monitor',18,42);
+var gg=hg.createLinearGradient(18,0,382,0);gg.addColorStop(0,'#f2c14e');gg.addColorStop(.5,'#ff6b6b');gg.addColorStop(1,'#b48cff');hg.fillStyle='#fff';hg.font='18px sans-serif';hg.fillText('Freshness',18,86);hg.fillStyle=gg;hg.fillRect(18,96,364,16);hg.fillStyle='#fff';hg.fillText('Waste saved today',18,148);hg.fillStyle='#6fe3a1';hg.fillRect(18,158,364*.7,16);hg.fillStyle='#fff';hg.fillText('Weekly goal',18,204);hg.fillStyle='#6fe3a1';hg.fillRect(18,212,364*.55,12);
+var holo=new THREE.Mesh(new THREE.PlaneGeometry(1.8,1.08),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(hc),transparent:true,side:THREE.DoubleSide,depthWrite:false}));holo.position.set(-5.4,2.1,-24.3);holo.rotation.y=.3;S.add(holo);
+cyl(.2,.9,0x1b232b,-1.2,.45,-23.6);var ph3=new THREE.Mesh(new THREE.BoxGeometry(.32,.58,.04),mat(0x0b0f12));ph3.position.set(-1.2,1.3,-23.6);ph3.rotation.x=-.25;ph3.userData={phone:1};S.add(ph3);
+var pcv=document.createElement('canvas');pcv.width=128;pcv.height=232;var pcg=pcv.getContext('2d');pcg.fillStyle='#04141a';pcg.fillRect(0,0,128,232);pcg.fillStyle='#2ee5ff';pcg.font='bold 18px sans-serif';pcg.fillText('FreshLoop',12,30);[['Spinach','#ff8a5c',.25],['Milk','#f2c14e',.6],['Tomatoes','#6fe3a1',.8]].forEach(function(r,i){var y=70+i*50;pcg.fillStyle='#fff';pcg.font='14px sans-serif';pcg.fillText(r[0],12,y);pcg.fillStyle='#16313a';pcg.fillRect(12,y+8,104,8);pcg.fillStyle=r[1];pcg.fillRect(12,y+8,104*r[2],8)});
+var pscr=new THREE.Mesh(new THREE.PlaneGeometry(.28,.52),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(pcv)}));pscr.position.z=.022;ph3.add(pscr);
+var porb=new THREE.Mesh(new THREE.SphereGeometry(.15,16,16),new THREE.MeshBasicMaterial({color:0x2ee5ff}));porb.position.set(-1.2,2.0,-23.6);porb.userData={phone:1};S.add(porb);var phoneHit=[ph3,porb];
+box(4,.9,1.2,0xc9a77c,3,.45,-24.8);box(4.2,.08,1.3,0x3a3f44,3,.94,-24.8);
+sph(.14,0xe5533d,2.1,1.1,-24.7);sph(.14,0xe5533d,2.4,1.1,-24.9);sph(.12,0xf2c14e,2.8,1.09,-24.6);cyl(.01,.35,0xf08a2e,3.4,1.15,-24.9,.1);sph(.2,0x4ea35f,3.8,1.14,-24.8);
+var pc=document.createElement('canvas');pc.width=256;pc.height=128;var pg=pc.getContext('2d');pg.fillStyle='#0d2a1e';pg.fillRect(0,0,256,128);pg.fillStyle='#6fe3a1';pg.font='bold 19px sans-serif';pg.fillText('Tonight: spinach pasta',12,40);pg.fillStyle='#fff';pg.font='18px sans-serif';pg.fillText('Use spinach in 2 days',12,75);pg.fillStyle='#ffb55e';pg.fillText('Freshness 82%',12,105);
+var ps=new THREE.Mesh(new THREE.PlaneGeometry(2,1),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(pc)}));ps.position.set(3,1.95,-25.08);S.add(ps);box(2.1,1.1,.06,0x222a2e,3,1.95,-25.14);
+box(.5,.25,.35,0x2b3036,0,2.8,-25.2);cyl(.1,.2,0x111111,0,2.8,-24.98).rotation.x=Math.PI/2;ebox(.05,.05,.02,0xff4040,.18,2.88,-25.0,2);
+cyl(.55,.9,0x3d7a4f,-5.5,.45,-21);cyl(.6,.12,0x2b5a3a,-5.5,.96,-21);sph(.2,0x6b4a2f,-5.5,1.05,-21);
+box(1.6,1.6,.8,0xf2c14e,5.5,.8,-21);box(1.4,.05,.7,0xfff3c4,5.5,.55,-20.95);box(1.4,.05,.7,0xfff3c4,5.5,1.05,-20.95);box(.4,.3,.4,0xc08a4a,5.2,.75,-20.9);sph(.18,0xe5533d,5.8,.7,-20.9);box(.4,.3,.4,0xc08a4a,5.5,1.25,-20.9);ebox(.8,.2,.02,0x6fe3a1,5.5,1.7,-20.58,1.2);
+var hs=[];HOT.forEach(function(h){var m=new THREE.Mesh(new THREE.SphereGeometry(.22,16,16),new THREE.MeshBasicMaterial({color:0x2ee58a}));m.position.set(h[2],h[3]+.9,h[4]+1);m.userData=h;S.add(m);hs.push(m)});
+panel(7,4.2,0,2.7,-36-3.8,0,function(g){H(g,'Sense · Predict · Act · Share',70,44);
+var y=P(g,'1. Sense: sensors and a camera log what enters the kitchen and monitor freshness.',130,28);
+y=P(g,'2. Predict: AI estimates the days left for each item.',y+10,28);
+y=P(g,'3. Act: the planner suggests tonight’s recipe or sends an alert such as “Use the spinach in 2 days.”',y+10,28);
+P(g,'4. Share or recycle: unused edible food goes to the neighbourhood network, and the rest goes to compost.',y+10,28)});
+panel(6,4.6,LW,2.6,-50,Math.PI/2,function(g){H(g,'Benefits',60,40);
+var y=P(g,'• Families save money on groceries',110,26);y=P(g,'• Fewer emissions and less water use',y,26);y=P(g,'• Surplus reaches people who need it',y,26);y=P(g,'• Neighbours connect',y,26);P(g,'• Less daily stress about what to cook',y,26)});
+panel(6,4.6,RW,2.6,-50,-Math.PI/2,function(g){H(g,'Risks and limits',60,40,'#ffb55e');
+var y=P(g,'• Privacy: data stays on the device, with clear consent',110,24);y=P(g,'• Cost and fairness: needs subsidies or shared community versions',y,24);y=P(g,'• Energy use of always-on devices; brands must work together',y,24);y=P(g,'• Behaviour: people still have to read the alert and cook',y,24);y=P(g,'• Food safety: sharing needs strict rules',y,24);P(g,'• Main technical limit: sensors can misjudge freshness',y,24)});
+panel(6,2.4,0,3,-67.8,0,function(g){H(g,'Poll corner',70,48);P(g,'Would you let FreshLoop manage your kitchen? Why or why not?',130,28)});
+box(3,.4,3,0x6fe3a1,0,.2,-64);
+panel(7,3.6,0,2.8,-81.8,0,function(g){H(g,'A responsible future',80,52);P(g,'needs technology people can trust and afford.',150,32);P(g,'Thank you. Questions?',230,32,'#a9c3b4')});
+// avatars
+function label(s){var c=document.createElement('canvas');c.width=256;c.height=64;var g=c.getContext('2d');g.fillStyle='rgba(0,0,0,.6)';g.fillRect(0,0,256,64);g.fillStyle='#fff';g.font='bold 32px sans-serif';g.textAlign='center';g.fillText(s,128,44);
+var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)}));sp.scale.set(1.4,.35,1);sp.position.y=2.1;return sp}
+function avatar(name,col){var g=new THREE.Group();var b=new THREE.Mesh(new THREE.CylinderGeometry(.3,.35,1.2,16),mat(col));b.position.y=.7;g.add(b);
+var h=new THREE.Mesh(new THREE.SphereGeometry(.28,16,16),mat(0xffe0bd));h.position.y=1.55;g.add(h);var n=new THREE.Mesh(new THREE.BoxGeometry(.2,.1,.3),mat(0x222222));n.position.set(0,1.58,-.28);g.add(n);g.add(label(name));S.add(g);return g}
+var me={x:(Math.random()-.5)*8,z:Math.random()*2,ry:0,name:'Guest',col:0x3aa0ff},others={},room=null,votes={},myVote=null;
+var keys={},yaw=0,pitch=0,P0=new THREE.Vector3();
+function colFrom(s){var h=0;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%360;return new THREE.Color('hsl('+h+',70%,55%)').getHex()}
+function resize(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+var KA={z:'w',q:'a',w:'w',a:'a',s:'s',d:'d',arrowup:'arrowup',arrowdown:'arrowdown',arrowleft:'arrowleft',arrowright:'arrowright'},KC={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',ArrowUp:'arrowup',ArrowDown:'arrowdown',ArrowLeft:'arrowleft',ArrowRight:'arrowright'};
+function setKey(e,v){var k=KA[e.key.toLowerCase()],c=KC[e.code];if(!k&&!c)return;if(e.target&&e.target.tagName==='INPUT')return;if(k)keys[k]=v;if(c)keys[c]=v;e.preventDefault()}
+function anyKey(n){return keys[n]}
+window.addEventListener('keydown',function(e){setKey(e,1)},true);window.addEventListener('keyup',function(e){setKey(e,0)},true);window.addEventListener('blur',function(){keys={}});
+cv.tabIndex=0;cv.addEventListener('pointerdown',function(){window.focus();cv.focus()});
+var drag=null,moved=0;
+cv.addEventListener('pointerdown',function(e){drag={x:e.clientX,y:e.clientY};moved=0;cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',function(e){if(!drag)return;var dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY};moved+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.005;pitch=Math.max(-1.2,Math.min(1.2,pitch-dy*.005))});
+cv.addEventListener('pointerup',function(e){if(moved<6)pick(e);drag=null});
+var rc=new THREE.Raycaster(),hsEl=document.getElementById('hs');
+function pick(e){rc.setFromCamera({x:e.clientX/innerWidth*2-1,y:-(e.clientY/innerHeight)*2+1},cam);var r=rc.intersectObjects(hs.concat(phoneHit));if(r.length){var d=r[0].object.userData;if(d.phone){openPhone();return}hsEl.innerHTML='';var b=document.createElement('b');b.textContent=d[0];var p=document.createElement('div');p.textContent=d[1];p.style.margin='6px 0';var x=document.createElement('button');x.textContent='Close';x.onclick=function(){hsEl.style.display='none'};hsEl.append(b,p,x);hsEl.style.display='block'}}
+document.querySelectorAll('#pad button').forEach(function(b){var k=b.dataset.k;['pointerdown'].forEach(function(ev){b.addEventListener(ev,function(){keys[k]=1})});['pointerup','pointerleave','pointercancel'].forEach(function(ev){b.addEventListener(ev,function(){keys[k]=0})})});
+var tour=document.getElementById('tour'),cur=-1,nav=document.getElementById('nav');
+STOPS.forEach(function(s,i){var b=document.createElement('button');b.textContent=i+1;b.title=s.n;b.onclick=function(){me.x=0;me.z=s.z+5;yaw=0};nav.appendChild(b)});
+var pb=document.createElement('button');pb.textContent='📱';pb.title='Fridge phone app';pb.onclick=openPhone;nav.appendChild(pb);
+var PH=[['Spinach',2,25,'#ff8a5c','Use within 2 days'],['Milk',5,60,'#f2c14e','Open since Monday'],['Tomatoes',6,80,'#6fe3a1','Ripe, good to eat'],['Eggs',12,95,'#6fe3a1','Fresh'],['Carrots',9,88,'#6fe3a1','Crisp']];
+var phEl=document.getElementById('phone'),phBody=document.getElementById('ph'),shared={},phTab=0,cooked=false;
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
+function openPhone(){phEl.style.display='block';phRender()}
+function closePhone(){phEl.style.display='none'}
+document.getElementById('phx').onclick=closePhone;addEventListener('keydown',function(e){if(e.key==='Escape')closePhone()});
+function phRender(){phBody.innerHTML='';var tabs=el('div','tabs');['Fridge','Recipe','Share'].forEach(function(n,i){var b=el('button',i===phTab?'on':'',n);b.onclick=function(){phTab=i;phRender()};tabs.appendChild(b)});phBody.appendChild(tabs);
+if(phTab===0){phBody.appendChild(el('div','sm','Temp 4\u00b0C \u00b7 Humidity 62% \u00b7 Gas sensor LOW'));PH.forEach(function(r){var row=el('div','row');var top=el('div','rt');top.append(el('b','',r[0]),el('span','',r[1]+' days left'));var bar=el('div','bar');var f=el('i');f.style.width=r[2]+'%';f.style.background=r[3];bar.appendChild(f);row.append(top,bar,el('div','sm',r[4]));phBody.appendChild(row)});phBody.appendChild(el('div','sm','AI confidence 91%. Sensors can misjudge: check by sight and smell.'))}
+else if(phTab===1){var c=el('div','card');c.append(el('b','','Tonight: spinach pasta'),el('div','sm','Uses the spinach (2 days left) and tomatoes.'));phBody.appendChild(c);var a=el('div','card','Alert: use the spinach in 2 days.');a.style.borderLeft='4px solid #ff8a5c';phBody.appendChild(a);var cb=el('button','',cooked?'Cooked. 1 meal saved!':'Mark as cooked');cb.onclick=function(){cooked=!cooked;phRender()};phBody.appendChild(cb)}
+else{phBody.appendChild(el('div','sm','Offer food you will not use to the neighbourhood hub.'));PH.forEach(function(r){var row=el('div','row');var top=el('div','rt');top.appendChild(el('b','',r[0]));var b=el('button','',shared[r[0]]?'Offered \u00b7 pickup 18:00':'Offer');b.onclick=function(){shared[r[0]]=!shared[r[0]];phRender()};top.appendChild(b);row.appendChild(top);phBody.appendChild(row)});phBody.appendChild(el('div','sm','Neighbours see only the item and pickup slot. Strict food-safety rules apply.'))}}
+function setStop(i){if(i===cur)return;cur=i;var s=STOPS[i];tour.innerHTML='';var h=document.createElement('h3');h.textContent=s.n;var p=document.createElement('p');p.textContent=s.t;var m=document.createElement('div');m.className='m';m.textContent=s.m;tour.append(h,p,m);document.getElementById('poll').style.display=i===4?'block':'none'}
+function tally(){var c={Yes:0,'Only some features':0,No:0};if(myVote)c[myVote]++;Object.keys(others).forEach(function(k){var v=others[k].vote;if(v&&c[v]!==undefined)c[v]++});document.getElementById('res').textContent='Yes '+c.Yes+' · Some '+c['Only some features']+' · No '+c.No+' (live, people here now)'}
+document.querySelectorAll('#poll button').forEach(function(b){b.onclick=function(){myVote=b.dataset.v;tally();send(true)}});
+var lastSend=0;function send(f){if(!room)return;var n=performance.now();if(!f&&n-lastSend<120)return;lastSend=n;room.presence({x:+me.x.toFixed(2),z:+me.z.toFixed(2),ry:+yaw.toFixed(2),name:me.name,col:me.col,vote:myVote}).catch(function(){})}
+function sync(ch){var seen={};ch.peers.forEach(function(p){if(p.isMe)return;var d=p.presence||{};if(d.x===undefined)return;seen[p.peer]=1;var o=others[p.peer];if(!o){o={g:avatar(String(d.name||'Guest'),d.col||0x888888)};others[p.peer]=o;o.g.position.set(d.x,0,d.z)}o.tx=d.x;o.tz=d.z;o.try=d.ry;o.vote=d.vote});
+Object.keys(others).forEach(function(k){if(!seen[k]){S.remove(others[k].g);delete others[k]}});
+document.getElementById('who').textContent=(Object.keys(others).length+1)+' visitor'+(Object.keys(others).length?'s':'');tally()}
+function startNet(){
+function setNet(t){document.getElementById('net').textContent=t}
+if(typeof mqtt==='undefined'){setNet('relay library blocked');return}
+var RM=(location.hash.slice(1)||'main').replace(/[^a-z0-9-]/gi,'')||'main',B='freshloop-expo-2050/'+RM+'/',myId=Math.random().toString(36).slice(2,10),pres={},seen={},handlers=[],cls=[];
+var BR=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081'];
+function emit(){var list=Object.keys(seen).map(function(id){return{isMe:false,peer:id,presence:seen[id].p}});handlers.forEach(function(h){h({peers:list})})}
+function pub(){if(pres.x===undefined)return;pres.n=(pres.n||0)+1;var s=JSON.stringify(pres);cls.forEach(function(c){if(c.connected)c.publish(B+myId,s)})}
+function upd(){var n=cls.filter(function(c){return c.connected}).length;setNet(n?'online \u00b7 room \u201c'+RM+'\u201d':'connecting\u2026')}
+function onMsg(t,m){var id=t.slice(B.length);if(id===myId)return;var s=m.toString();if(!s){if(seen[id]){delete seen[id];emit()}return}var d;try{d=JSON.parse(s)}catch(e){return}var k=seen[id];if(k&&d.n<=k.p.n)return;seen[id]={p:d,t:Date.now()};emit()}
+room={presence:function(p){Object.assign(pres,p);pub();return Promise.resolve()},onPeers:function(h){handlers.push(h);return function(){}}};
+room.onPeers(sync);
+BR.forEach(function(u,i){var c=mqtt.connect(u,{clientId:'fl-'+myId+'-'+i,connectTimeout:8000,reconnectPeriod:3000,will:{topic:B+myId,payload:'',qos:0,retain:false}});cls.push(c);c.on('connect',function(){c.subscribe(B+'+');upd();pub()});c.on('close',upd);c.on('message',onMsg);c.on('error',function(){})});
+setInterval(function(){pub();var n=Date.now(),ch=false;Object.keys(seen).forEach(function(id){if(n-seen[id].t>6000){delete seen[id];ch=true}});if(ch)emit()},1500);
+addEventListener('beforeunload',function(){cls.forEach(function(c){if(c.connected)c.publish(B+myId,'')})});
+}
+var go=document.getElementById('go');
+go.onclick=function(){me.name=(document.getElementById('nm').value.trim()||'Guest').slice(0,14);me.col=colFrom(me.name);document.getElementById('start').style.display='none';window.focus();cv.focus();
+try{startNet();send(true)}catch(e){document.getElementById('net').textContent='network error'}};
+var last=performance.now();
+function loop(t){requestAnimationFrame(loop);var dt=Math.min(.05,(t-last)/1000);last=t;
+var f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),sd=(keys.d?1:0)-(keys.a?1:0);
+if(keys.arrowleft)yaw+=1.8*dt;if(keys.arrowright)yaw-=1.8*dt;
+var sp=5*dt;me.x+=(-Math.sin(yaw)*f+Math.cos(yaw)*sd)*sp;me.z+=(-Math.cos(yaw)*f-Math.sin(yaw)*sd)*sp;
+me.x=Math.max(-W+.8,Math.min(W-.8,me.x));me.z=Math.max(L+4.8,Math.min(2.5,me.z));
+cam.position.set(me.x,1.6,me.z);cam.rotation.set(pitch,yaw,0);
+var bi=0,bd=1e9;STOPS.forEach(function(s,i){var d=Math.abs(me.z-s.z);if(d<bd){bd=d;bi=i}});setStop(bi);
+if(f||sd||drag)send(false);
+Object.keys(others).forEach(function(k){var o=others[k];if(o.tx===undefined)return;o.g.position.x+=(o.tx-o.g.position.x)*.2;o.g.position.z+=(o.tz-o.g.position.z)*.2;o.g.rotation.y=o.try+Math.PI});
+hs.forEach(function(m){m.scale.setScalar(1+.15*Math.sin(t/300))});globe.rotation.y=t/4000;porb.scale.setScalar(1+.2*Math.sin(t/250));holo.position.y=2.1+Math.sin(t/700)*.06;loop3.rotation.z=t/1500;loop3.rotation.y=Math.sin(t/1800)*.6;
+R.render(S,cam)}
+setStop(0);requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
